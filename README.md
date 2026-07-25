@@ -43,45 +43,23 @@ tool (not a replacement for a professional site survey).
   depth, and an expandable "sources used" panel under every answer.
 
 ## Architecture
-  ┌─────────────────────────┐
-                 │   PDF source documents   │
-                 │   (data/sample_docs/*)   │
-                 └────────────┬─────────────┘
-                              │  PyMuPDF (page-level extraction)
-                              ▼
-                 ┌─────────────────────────┐
-                 │  Recursive text splitter │
-                 │  (chunk_size=800, overlap│
-                 │   =120, para→sent→word)  │
-                 └────────────┬─────────────┘
-                              │  HuggingFace embeddings
-                              ▼                              INGESTION
-                 ┌─────────────────────────┐              (src/ingest.py)
-                 │   ChromaDB vector store  │            ───────────────
-                 │   (data/chroma_db/)      │
-                 └────────────┬─────────────┘
-                              │
-════════════════════════════════ │
-═══════════════════════════════════════
-│ QUERY TIME
-▼ (src/rag_chain.py)
-┌─────────────────────────┐
-user query ─▶│ Similarity retriever │
-│ (top-k=4) │
-└────────────┬─────────────┘
-│ labeled context blocks
-▼
-┌─────────────────────────┐
-│ Grounded system prompt │
-│ + LangChain chat model │
-│ (OpenAI / Groq / local) │
-└────────────┬─────────────┘
-│
-▼
-┌─────────────────────────┐
-│ Answer + cited sources │
-│ (app.py / Streamlit) │
-└─────────────────────────┘
+```mermaid
+flowchart TD
+    subgraph ING["Ingestion — src/ingest.py"]
+        A[PDF source documents<br/>data/sample_docs/*] --> B[PyMuPDF<br/>page-level extraction]
+        B --> C[Recursive text splitter<br/>chunk_size=800, overlap=120<br/>para → sent → word]
+        C --> D[HuggingFace embeddings<br/>all-MiniLM-L6-v2]
+        D --> E[(ChromaDB vector store<br/>data/chroma_db/)]
+    end
+
+    subgraph QRY["Query time — src/rag_chain.py"]
+        F[User query] --> G[Similarity retriever<br/>top-k=4]
+        E --> G
+        G --> H[Labeled context blocks]
+        H --> I[Grounded system prompt<br/>+ LangChain chat model<br/>OpenAI / Groq / local]
+        I --> J[Answer + cited sources<br/>app.py / Streamlit]
+    end
+```
 ## Tech stack
 
 | Layer | Technology |
